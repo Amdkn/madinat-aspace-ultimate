@@ -11,7 +11,7 @@ import { burnoutRisk, dayOf, hourOf, type CityState, type WorkItem, type WorkSta
 export const esc = (v: unknown) =>
   String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-export type PanelId = 'pavilion' | 'deck' | 'souk' | 'journal' | 'phone' | 'help' | null;
+export type PanelId = 'pavilion' | 'deck' | 'souk' | 'journal' | 'phone' | 'help' | 'info' | null;
 
 export interface HudCallbacks {
   setSpeed(n: number): void;
@@ -46,6 +46,15 @@ export class Hud {
   liveRepo: string | null = null;
   liveError: string | null = null;
   cubefarm: { url: string; state: string; detail: string; demo: boolean; canWrite: boolean; requests: LiveRequest[]; floors: Partial<Record<PavilionId, string>> } | null = null;
+  private info = '';
+
+  /** A static sheet (trusted HTML written in this codebase, never data from outside). */
+  showInfo(html: string): void {
+    this.info = html;
+    this.panel = null;
+    this.open('info');
+  }
+
   /** Item id waiting for its confirming second click. */
   armed: string | null = null;
   private radar: CanvasRenderingContext2D;
@@ -265,6 +274,7 @@ export class Hud {
     if (this.panel === 'journal') html = this.journalHtml(s);
     if (this.panel === 'phone') html = this.phoneHtml(s);
     if (this.panel === 'help') html = HELP;
+    if (this.panel === 'info') html = this.info;
     panel.innerHTML = close + html;
   }
 

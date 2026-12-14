@@ -16,6 +16,7 @@ import { Hud } from './ui/hud';
 import { MissionLayer } from './world/missions';
 import { batchStatic } from './world/batch';
 import { District } from './world/district';
+import { Noor } from './world/noor';
 import { PORTALS, buildPortalFrames, buildPortalWorlds, portalPosition, type PortalId } from './world/portals';
 import { LIBERTY_HQ, acceptRide, currentRide, rideTarget, updateRide } from './domain/rides';
 
@@ -58,6 +59,8 @@ scene.add(portalFrames);
 const worlds = buildPortalWorlds();
 const district = new District(city.nightMaterials);
 scene.add(district.group);
+const noor = new Noor();
+scene.add(noor.group);
 // ADR-010: merge static geometry per material (hundreds of primitives → a few dozen draws).
 const batched = [batchStatic(city.root), batchStatic(missions.group), batchStatic(portalFrames)];
 (window as unknown as { __batch: unknown }).__batch = batched;
@@ -363,6 +366,15 @@ window.addEventListener('resize', () => {
 
 // ---------- interactions ----------
 type Spot = { label: string; run: () => void };
+const NOOR_SHEET = `<h2>Noor — technicienne B3</h2>
+<p>Le premier personnage mené au bout de la chaîne de l'Art Bible (§9 et §11) :</p>
+<ol>
+<li><b>Image</b> : planche « Solarpunk Utility Jumpsuit Turnaround » (Drive, dossier MAS Art Bible) — combinaison marine, panneaux et passepoils émeraude, ceinture noire, genouillères, terminal au poignet, lunettes RA, chignon.</li>
+<li><b>Modèle 3D</b> : <code>src/characters/b3Technician.ts</code>, pièces basse définition à couleurs de sommets, proportions de la planche.</li>
+<li><b>Rig</b> : squelette humanoïde de 18 os (noms de type Mixamo), chaque pièce liée à son os.</li>
+<li><b>Mouvement</b> : 4 animations — Repos, Marche, Travail (elle lit son terminal), Salut.</li>
+<li><b>Fichier</b> : <code>public/models/b3-technician.glb</code> (256 Ko), ouvrable dans Blender pour la passe suivante ; le jeu charge ce fichier.</li>
+</ol>`;
 function nearbySpot(): Spot | null {
   if (player.mode !== 'foot' || inPortal) return null;
   for (const pt of PORTALS) {
@@ -373,6 +385,7 @@ function nearbySpot(): Spot | null {
   if (Math.hypot(p.x - LANDMARKS.gong.x, p.z - LANDMARKS.gong.z) < 5 || Math.hypot(p.x - LANDMARKS.ceoStation.x, p.z - LANDMARKS.ceoStation.z) < 4)
     return { label: "E — Gong d'Or : Pont de commandement", run: () => hud.open('deck') };
   if (Math.hypot(p.x - LANDMARKS.grandSouk.x, p.z - LANDMARKS.grandSouk.z) < 16) return { label: 'E — Grand Souk : catalogue BD01', run: () => hud.open('souk') };
+  if (noor.loaded && p.distanceTo(noor.pos) < 3.5) return { label: 'E — Noor, technicienne B3 : sa fiche de production', run: () => hud.showInfo(NOOR_SHEET) };
   if (zoneAt(p) === 'pavilions') {
     const a = angleOf(p);
     const pv = PAVILIONS.reduce((best, x) => (Math.abs(((x.angleDeg - a + 540) % 360) - 180) < Math.abs(((best.angleDeg - a + 540) % 360) - 180) ? x : best));
@@ -403,7 +416,7 @@ let frame = 0;
 let saveTimer = 0;
 const camPos = new THREE.Vector3(0, 30, 260);
 const look = new THREE.Vector3();
-(window as unknown as { __madinat: unknown }).__madinat = { get state() { return state; }, player, renderer, camera };
+(window as unknown as { __madinat: unknown }).__madinat = { get state() { return state; }, player, renderer, camera, noor };
 
 // ?perf: frame time, fps, draw calls and triangles on screen, so the target (50 fps on a laptop GPU) can be
 // checked on the real machine; numbers are also kept for scripts/verify.mjs.
@@ -460,7 +473,9 @@ function loop(): void {
   }
 
   const night = sky.update(hourOf(state), player.pos, city.nightMaterials);
-  district.update(dt, time, night);
+  // Same real-time step as the physics: on a slow GPU the crowd and Noor keep their pace instead of crawling.
+  district.update(Math.min(0.25, raw), time, night);
+  noor.update(Math.min(0.25, raw), player.pos);
   renderer.toneMappingExposure = 1.05 + night * 0.25;
   const holo = city.dome.getObjectByName('holo');
   if (holo) holo.rotation.y = time * 0.3;

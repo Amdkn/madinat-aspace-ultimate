@@ -11,12 +11,14 @@
     "test": "vitest run",
     "verify": "node scripts/verify.mjs",
     "contract:cubefarm": "vite-node scripts/contract-cubefarm.mjs",
-    "contract:agent-office": "vite-node scripts/contract-agent-office.mjs"
+    "contract:agent-office": "vite-node scripts/contract-agent-office.mjs",
+    "export:character": "vite-node scripts/export-character.mjs"
   },
   "dependencies": {
     "three": "^0.172.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/three": "^0.172.0",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",

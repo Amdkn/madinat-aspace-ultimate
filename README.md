@@ -73,6 +73,13 @@ Ouvrir `?agentoffice=1`. Le serveur du jeu se connecte à Agent Office (le mot d
 ses workers apparaissent dans le pavillon de l'étage correspondant (ADR-009). Contrat :
 `AGENT_OFFICE_PASSWORD=… npm run contract:agent-office`.
 
+## Personnage : de la planche au jeu
+
+Noor, technicienne B3, est le premier personnage mené au bout de la chaîne de l'Art Bible (ADR-012). Elle part de la
+Porte Royale, marche jusqu'à la place de Harat al-Qanat, lit son terminal à la fontaine et salue quand on approche ;
+E ouvre sa fiche. Régénérer son fichier : `npm run export:character` → `public/models/b3-technician.glb`, à ouvrir
+dans Blender pour la passe suivante.
+
 ## Mesurer la fluidité sur votre machine
 
 Ouvrir le jeu avec `?perf` : images/s, temps de trame, appels de dessin et triangles s'affichent en bas à gauche.
