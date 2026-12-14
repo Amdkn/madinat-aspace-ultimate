@@ -209,6 +209,20 @@ if (cf) {
   await key('Escape');
 } else results.push(['cubefarm', 'non lancé — scénario sauté']);
 
+// Agent Office LIVE through the game's own mirror (if the relay is configured and an office runs).
+await page.goto('http://localhost:4173/?fresh=1&nohelp=1&hour=10&agentoffice=1');
+await page.waitForTimeout(4000);
+const ao = await page.evaluate(() => ({ workers: (window.__madinat.state.liveAgents ?? []).filter((a) => a.origin === 'agentoffice').map((a) => `${a.name}:${a.status}`), badge: document.getElementById('source').textContent }));
+if (ao.workers.length) {
+  await page.evaluate(() => window.__madinat.player.pos.set(-98, 0, 2));
+  await page.waitForTimeout(500);
+  await key('KeyE');
+  await page.waitForTimeout(600);
+  await shot('15-agent-office-live-forge');
+  await key('Escape');
+}
+results.push(['agent office', ao]);
+
 // Night.
 await page.goto('http://localhost:4173/?nohelp=1&hour=22');
 await page.waitForTimeout(2500);

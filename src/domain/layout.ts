@@ -104,7 +104,7 @@ export function insideObb(p: Vec2, b: Obb, margin = 0.4): boolean {
 
 /** Villa angles in the periphery (clear of the gates, the Souk avenue and the Liberty Ride HQ). Shared with the renderer. */
 export const VILLA_ANGLES: number[] = Array.from({ length: 28 }, (_, i) => i * (360 / 28) + 6).filter(
-  (a) => !(Math.abs(a - 270) < 10 || Math.abs(a - 90) < 8 || Math.abs(a - 45) < 9 || Math.abs(a - 300) < 10),
+  (a) => !(Math.abs(a - 270) < 10 || Math.abs(a - 90) < 8 || Math.abs(a - 45) < 9 || Math.abs(a - 300) < 10 || (a > 203 && a < 247)),
 );
 
 const LIBERTY = polar(300, 204);
@@ -124,6 +124,7 @@ export function walkable(p: Vec2, extra: Obb[] = []): boolean {
   if (z === 'lagoon') return false;
   if (z === 'crown' && !crownPassable(p)) return false;
   for (const b of STATIC_OBSTACLES) if (insideObb(p, b)) return false;
+  if (DISTRICT_LOTS && angleOf(p) > 200 && angleOf(p) < 250 && radiusOf(p) > 175) for (const b of DISTRICT_LOTS) if (insideObb(p, b, 0.25)) return false;
   for (const b of extra) if (insideObb(p, b)) return false;
   return radiusOf(p) < RINGS.city.r + 40;
 }
@@ -137,4 +138,10 @@ export function navigableWater(p: Vec2): boolean {
 /** Index 0..7 of the pavilion sector containing an angle (sectors centred on 0°,45°,…). */
 export function sectorOf(angleDeg: number): number {
   return Math.round((((angleDeg % 360) + 360) % 360) / 45) % 8;
+}
+
+/** Lots of the dense district (set by district.ts at load; kept here so walkable() stays one function). */
+let DISTRICT_LOTS: Obb[] | null = null;
+export function registerDistrictLots(lots: Obb[]): void {
+  DISTRICT_LOTS = lots;
 }

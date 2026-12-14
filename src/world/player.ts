@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { LANDMARKS, RINGS, navigableWater, polar, radiusOf, walkable, zoneAt, type Obb, type Vec2 } from '../domain/layout';
 import { VEHICLES, type VehicleKind } from '../domain/ontology';
 import { MATERIALS } from './city';
+import { batchStatic } from './batch';
 
 export interface Input {
   keys: Set<string>;
@@ -74,6 +75,7 @@ function buildAvatar(): THREE.Group {
       arm.add(wrist);
     }
     arm.name = side === -1 ? 'armL' : 'armR';
+    arm.userData.dynamic = true;
     // Leg pivot at the hip.
     const leg = new THREE.Group();
     leg.position.set(side * 0.12, 0.9, 0);
@@ -83,9 +85,11 @@ function buildAvatar(): THREE.Group {
     foot.position.set(0, -0.86, 0.05);
     leg.add(thigh, foot);
     leg.name = side === -1 ? 'legL' : 'legR';
+    leg.userData.dynamic = true;
     g.add(arm, leg);
   }
   g.traverse((o) => (o.castShadow = true));
+  batchStatic(g);
   return g;
 }
 
@@ -127,10 +131,12 @@ function buildVehicle(kind: Vehicle['kind']): THREE.Group {
       const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.05, 20), new THREE.MeshStandardMaterial({ color: '#cfd8dc', transparent: true, opacity: 0.55 }));
       rotor.position.set(x, 1.65, z);
       rotor.name = 'rotor';
+      rotor.userData.dynamic = true;
       g.add(arm, rotor);
     }
   }
   g.traverse((o) => (o.castShadow = true));
+  batchStatic(g);
   return g;
 }
 

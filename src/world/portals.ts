@@ -39,6 +39,8 @@ export function buildPortalFrames(): THREE.Group {
     const veil = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 9.5), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
     veil.position.y = 5;
     veil.name = 'veil';
+    veil.userData.dynamic = true;
+    (g.userData.veils ??= []).push(veil);
     frame.add(arch, veil);
     const pos = portalPosition(p.id);
     frame.position.set(pos.x, 0, pos.z);

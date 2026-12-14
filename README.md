@@ -18,7 +18,7 @@ Madinat v2 ajoute ce qu'ils n'ont pas : une **civilisation** autour d'eux.
 | Gouvernance | Le CEO débloque | L'humain embauche | **Budget d'attention du fondateur** : GO groupé, alerte de surcharge |
 | Monde | Bureau 3D | Carte de bureau | **Ville ouverte** : à pied, supercar, glisseur, eVTOL, tram, parachute solaire ; courses Liberty Ride ; portails vers 3 mondes |
 | Moteur d'agents | lui-même | lui-même | **Les deux** : simulation + Cubefarm LIVE branché ; merge réel au Gong d'Or, message au CEO |
-| Construction | — | Cartes JSON | **Mode Architecte** : on commande une enclave au Souk, on la pose, elle se construit |
+| Construction | — | Cartes JSON | **Mode Architecte** : on commande une enclave au Souk, on la pose, elle se construit ; **Harat al-Qanat**, quartier dense assemblé à partir d'un kit |
 | Énergie | — | — | **Le soleil limite le calcul** : toitures, batterie, nuit sobre |
 | Vérité | Mode démo | — | **Badge SIMULÉ / LIVE** sur toute donnée ; lecture GitHub réelle, jamais inventée |
 
@@ -60,6 +60,30 @@ d'embaucher un agent sur l'étage de chaque pavillon, toujours en deux clics. Un
 lecture seule. L'étage 1 devient la Forge ; ses agents
 apparaissent sur un halo émeraude, leurs issues et PR sur le Kanban, badge LIVE. Sans `--demo`, c'est votre vrai
 bureau. Vérification du contrat : `CUBEFARM_WS=ws://127.0.0.1:4471/ws npm run contract:cubefarm`.
+
+## Brancher Agent Office (lecture seule)
+
+Lancer Agent Office (AgentSystemLabs/agent-office) sur le port 4600, puis le jeu avec son mot de passe :
+
+```bash
+AGENT_OFFICE_PASSWORD=… npm run dev
+```
+
+Ouvrir `?agentoffice=1`. Le serveur du jeu se connecte à Agent Office (le mot de passe ne quitte pas le serveur) et
+ses workers apparaissent dans le pavillon de l'étage correspondant (ADR-009). Contrat :
+`AGENT_OFFICE_PASSWORD=… npm run contract:agent-office`.
+
+## Personnage : de la planche au jeu
+
+Noor, technicienne B3, est le premier personnage mené au bout de la chaîne de l'Art Bible (ADR-012). Elle part de la
+Porte Royale, marche jusqu'à la place de Harat al-Qanat, lit son terminal à la fontaine et salue quand on approche ;
+E ouvre sa fiche. Régénérer son fichier : `npm run export:character` → `public/models/b3-technician.glb`, à ouvrir
+dans Blender pour la passe suivante.
+
+## Mesurer la fluidité sur votre machine
+
+Ouvrir le jeu avec `?perf` : images/s, temps de trame, appels de dessin et triangles s'affichent en bas à gauche.
+Budget (ADR-010) : < 100 appels, ~80 k triangles ; la résolution s'adapte seule pour tenir 50 i/s.
 
 ## Commandes
 

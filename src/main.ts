@@ -14,6 +14,9 @@ import { Player, type Input } from './world/player';
 import { Sky } from './world/sky';
 import { Hud } from './ui/hud';
 import { MissionLayer } from './world/missions';
+import { batchStatic } from './world/batch';
+import { District } from './world/district';
+import { Noor } from './world/noor';
 import { PORTALS, buildPortalFrames, buildPortalWorlds, portalPosition, type PortalId } from './world/portals';
 import { LIBERTY_HQ, acceptRide, currentRide, rideTarget, updateRide } from './domain/rides';
 
@@ -45,7 +48,7 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 const sky = new Sky(scene);
 const city = buildCity();
 scene.add(city.root);
-const actors = new Actors(city.desks, city.lamps, state.agents.length);
+const actors = new Actors(city.desks, city.lamps, city.lampMesh, state.agents.length);
 scene.add(actors.group);
 const player = new Player();
 scene.add(player.group);
@@ -54,6 +57,13 @@ scene.add(missions.group);
 const portalFrames = buildPortalFrames();
 scene.add(portalFrames);
 const worlds = buildPortalWorlds();
+const district = new District(city.nightMaterials);
+scene.add(district.group);
+const noor = new Noor();
+scene.add(noor.group);
+// ADR-010: merge static geometry per material (hundreds of primitives → a few dozen draws).
+const batched = [batchStatic(city.root), batchStatic(missions.group), batchStatic(portalFrames)];
+(window as unknown as { __batch: unknown }).__batch = batched;
 let inPortal: PortalId | null = null;
 
 function enterPortal(id: PortalId): void {
@@ -221,6 +231,29 @@ function startCubefarm(raw: string): void {
     },
   );
 }
+// Agent Office (read-only, ADR-009): poll the mirror kept by the game's own server.
+let aoTimer: number | undefined;
+function startAgentOffice(): void {
+  clearTimeout(aoTimer);
+  let wasLive = false;
+  const poll = async () => {
+    try {
+      const r = await fetch('agentoffice/snapshot');
+      const s = (await r.json()) as { live: boolean; error?: string | null; items?: Parameters<typeof ingestLive>[1]; roster?: Parameters<typeof ingestLive>[3] };
+      if (s.live && s.items) {
+        ingestLive(state, s.items, 'agentoffice', s.roster);
+        if (!wasLive) hud.toast(`Agent Office LIVE : ${s.roster?.length ?? 0} worker(s), ${s.items.length} élément(s).`);
+        wasLive = true;
+      } else if (s.error && !wasLive) hud.toast(`Agent Office : ${s.error}`);
+    } catch {
+      /* relay absent (static page): stay quiet, retry */
+    }
+    aoTimer = window.setTimeout(poll, 1500);
+  };
+  void poll();
+}
+if (params.has('agentoffice')) startAgentOffice();
+
 const cfParam = params.get('cubefarm');
 if (cfParam) startCubefarm(cfParam);
 
@@ -333,6 +366,15 @@ window.addEventListener('resize', () => {
 
 // ---------- interactions ----------
 type Spot = { label: string; run: () => void };
+const NOOR_SHEET = `<h2>Noor — technicienne B3</h2>
+<p>Le premier personnage mené au bout de la chaîne de l'Art Bible (§9 et §11) :</p>
+<ol>
+<li><b>Image</b> : planche « Solarpunk Utility Jumpsuit Turnaround » (Drive, dossier MAS Art Bible) — combinaison marine, panneaux et passepoils émeraude, ceinture noire, genouillères, terminal au poignet, lunettes RA, chignon.</li>
+<li><b>Modèle 3D</b> : <code>src/characters/b3Technician.ts</code>, pièces basse définition à couleurs de sommets, proportions de la planche.</li>
+<li><b>Rig</b> : squelette humanoïde de 18 os (noms de type Mixamo), chaque pièce liée à son os.</li>
+<li><b>Mouvement</b> : 4 animations — Repos, Marche, Travail (elle lit son terminal), Salut.</li>
+<li><b>Fichier</b> : <code>public/models/b3-technician.glb</code> (256 Ko), ouvrable dans Blender pour la passe suivante ; le jeu charge ce fichier.</li>
+</ol>`;
 function nearbySpot(): Spot | null {
   if (player.mode !== 'foot' || inPortal) return null;
   for (const pt of PORTALS) {
@@ -343,6 +385,7 @@ function nearbySpot(): Spot | null {
   if (Math.hypot(p.x - LANDMARKS.gong.x, p.z - LANDMARKS.gong.z) < 5 || Math.hypot(p.x - LANDMARKS.ceoStation.x, p.z - LANDMARKS.ceoStation.z) < 4)
     return { label: "E — Gong d'Or : Pont de commandement", run: () => hud.open('deck') };
   if (Math.hypot(p.x - LANDMARKS.grandSouk.x, p.z - LANDMARKS.grandSouk.z) < 16) return { label: 'E — Grand Souk : catalogue BD01', run: () => hud.open('souk') };
+  if (noor.loaded && p.distanceTo(noor.pos) < 3.5) return { label: 'E — Noor, technicienne B3 : sa fiche de production', run: () => hud.showInfo(NOOR_SHEET) };
   if (zoneAt(p) === 'pavilions') {
     const a = angleOf(p);
     const pv = PAVILIONS.reduce((best, x) => (Math.abs(((x.angleDeg - a + 540) % 360) - 180) < Math.abs(((best.angleDeg - a + 540) % 360) - 180) ? x : best));
@@ -360,12 +403,28 @@ function interact(): void {
 
 // ---------- loop ----------
 let gongStrike = 0;
+// Dynamic resolution: trade pixels for frame rate on small GPUs (never below ×0.75, never above the screen's).
+const MAX_RATIO = Math.min(window.devicePixelRatio, 1.75);
+function adaptResolution(ms: number): void {
+  if (params.has('fixedres')) return;
+  const r = renderer.getPixelRatio();
+  if (ms > 22 && r > 0.75) renderer.setPixelRatio(Math.max(0.75, r - 0.25));
+  else if (ms < 13 && r < MAX_RATIO) renderer.setPixelRatio(Math.min(MAX_RATIO, r + 0.25));
+}
 const clock = new THREE.Clock();
 let frame = 0;
 let saveTimer = 0;
 const camPos = new THREE.Vector3(0, 30, 260);
 const look = new THREE.Vector3();
-(window as unknown as { __madinat: unknown }).__madinat = { get state() { return state; }, player };
+(window as unknown as { __madinat: unknown }).__madinat = { get state() { return state; }, player, renderer, camera, noor };
+
+// ?perf: frame time, fps, draw calls and triangles on screen, so the target (50 fps on a laptop GPU) can be
+// checked on the real machine; numbers are also kept for scripts/verify.mjs.
+const perf = { on: params.has('perf'), fps: 0, ms: 0, calls: 0, tris: 0, ratio: 0, frames: 0, acc: 0 };
+(window as unknown as { __perf: typeof perf }).__perf = perf;
+const perfEl = document.createElement('div');
+perfEl.id = 'perf';
+if (perf.on) document.body.appendChild(perfEl);
 
 function loop(): void {
   const raw = clock.getDelta();
@@ -401,6 +460,12 @@ function loop(): void {
   look.lerp(target, 1 - Math.exp(-dt * 14));
   camera.position.copy(camPos);
   camera.lookAt(look);
+  // ?cam=x,y,z,tx,ty,tz pins the camera (screenshots, reviews).
+  const pin = params.get('cam')?.split(',').map(Number);
+  if (pin && pin.length === 6 && pin.every(Number.isFinite)) {
+    camera.position.set(pin[0], pin[1], pin[2]);
+    camera.lookAt(pin[3], pin[4], pin[5]);
+  }
   if (intro) {
     const a = time * 0.05 + 1.2;
     camera.position.set(Math.cos(a) * 260, 95, Math.sin(a) * 260);
@@ -408,6 +473,9 @@ function loop(): void {
   }
 
   const night = sky.update(hourOf(state), player.pos, city.nightMaterials);
+  // Same real-time step as the physics: on a slow GPU the crowd and Noor keep their pace instead of crawling.
+  district.update(Math.min(0.25, raw), time, night);
+  noor.update(Math.min(0.25, raw), player.pos);
   renderer.toneMappingExposure = 1.05 + night * 0.25;
   const holo = city.dome.getObjectByName('holo');
   if (holo) holo.rotation.y = time * 0.3;
@@ -448,11 +516,23 @@ function loop(): void {
     hud.hint(w.status());
     if (Math.hypot(player.pos.x, player.pos.z - 9) < 2.2) leavePortal();
   }
-  portalFrames.children.forEach((f, i) => {
-    const veil = f.getObjectByName('veil') as THREE.Mesh;
+  (portalFrames.userData.veils as THREE.Mesh[]).forEach((veil, i) => {
     (veil.material as THREE.MeshBasicMaterial).opacity = 0.45 + 0.15 * Math.sin(time * 2 + i);
   });
   renderer.render(inPortal ? worlds[inPortal].scene : scene, camera);
+  perf.calls = renderer.info.render.calls;
+  perf.tris = renderer.info.render.triangles;
+  perf.frames++;
+  perf.acc += raw;
+  if (perf.acc >= 1) {
+    perf.fps = Math.round(perf.frames / perf.acc);
+    perf.ms = Math.round((perf.acc / perf.frames) * 1000 * 10) / 10;
+    perf.ratio = renderer.getPixelRatio();
+    adaptResolution(perf.ms);
+    perf.frames = 0;
+    perf.acc = 0;
+    if (perf.on) perfEl.textContent = `${perf.fps} i/s · ${perf.ms} ms · ${perf.calls} appels · ${(perf.tris / 1000).toFixed(0)} k tri · résolution ×${perf.ratio.toFixed(2)}`;
+  }
   requestAnimationFrame(loop);
 }
 // Title card over a slow orbit of the city; skipped by ?nohelp (tests) and once entered.

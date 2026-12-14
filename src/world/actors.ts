@@ -7,6 +7,9 @@ import { RINGS, polar } from '../domain/layout';
 import { PAVILION_BY_ID, PAVILIONS } from '../domain/ontology';
 import type { Agent, CityState } from '../domain/sim';
 import { MATERIALS } from './city';
+import { batchStatic } from './batch';
+
+const TRAM_BODY = new THREE.MeshStandardMaterial({ color: '#ece4d0', roughness: 0.5 });
 
 const ACTIVITY_COLOR: Record<Agent['activity'], string> = {
   working: '#22c55e',
@@ -27,7 +30,8 @@ export class Actors {
   private liveBodies: THREE.InstancedMesh;
   private liveHalos: THREE.InstancedMesh;
   private enclaveMeshes = new Map<string, { solid: THREE.Mesh; blueprint: THREE.Mesh }>();
-  private traffic: { mesh: THREE.Mesh; angle: number; lane: number; speed: number }[] = [];
+  private traffic: { angle: number; lane: number; speed: number }[] = [];
+  private trafficMesh: THREE.InstancedMesh;
   readonly tram: THREE.Group;
   tramAngle = 0;
   private tmp = new THREE.Object3D();
@@ -35,7 +39,8 @@ export class Actors {
 
   constructor(
     private desks: Map<string, THREE.Vector3[]>,
-    private lamps: Map<string, THREE.Mesh[]>,
+    private lamps: Map<string, number[]>,
+    private lampMesh: THREE.InstancedMesh,
     agentCount: number,
   ) {
     this.bodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 0.9, 4, 8), new THREE.MeshStandardMaterial({ roughness: 0.7 }), agentCount);
@@ -51,19 +56,20 @@ export class Actors {
     this.group.add(this.bodies, this.heads, this.drones, this.liveBodies, this.liveHalos);
 
     // Autonomous traffic: 14 solar cars on the two boulevard lanes, opposite directions.
-    const carGeo = new THREE.BoxGeometry(1.9, 0.9, 4.2);
+    // One instanced draw for all of them, colour per instance.
     const carColors = ['#ece4d0', '#25303b', '#c9a34e', '#168c7b'];
+    this.trafficMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 0.9, 4.2), new THREE.MeshStandardMaterial({ metalness: 0.5, roughness: 0.35 }), 14);
+    this.trafficMesh.castShadow = true;
     for (let i = 0; i < 14; i++) {
       const lane = i % 2 === 0 ? RINGS.boulevard.inner + 1.8 : RINGS.boulevard.outer - 1.8;
-      const mesh = new THREE.Mesh(carGeo, new THREE.MeshStandardMaterial({ color: carColors[i % 4], metalness: 0.5, roughness: 0.35 }));
-      mesh.castShadow = true;
-      this.traffic.push({ mesh, angle: (i / 14) * Math.PI * 2, lane, speed: (i % 2 === 0 ? 1 : -1) * (10 + (i % 3) * 2) });
-      this.group.add(mesh);
+      this.traffic.push({ angle: (i / 14) * Math.PI * 2, lane, speed: (i % 2 === 0 ? 1 : -1) * (10 + (i % 3) * 2) });
+      this.trafficMesh.setColorAt(i, new THREE.Color(carColors[i % 4]));
     }
+    this.group.add(this.trafficMesh);
     // Tram: three linked cars.
     this.tram = new THREE.Group();
     for (let k = 0; k < 3; k++) {
-      const car = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 9), new THREE.MeshStandardMaterial({ color: '#ece4d0', roughness: 0.5 }));
+      const car = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 9), TRAM_BODY);
       car.position.set(0, 1.6, k * -9.6);
       car.castShadow = true;
       const band = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.8, 8.6), MATERIALS.glass);
@@ -71,6 +77,7 @@ export class Actors {
       car.add(band);
       this.tram.add(car);
     }
+    batchStatic(this.tram); // 6 meshes → 2 draws; the group itself still moves
     this.group.add(this.tram);
   }
 
@@ -137,12 +144,13 @@ export class Actors {
     for (const p of PAVILIONS) {
       const lamps = this.lamps.get(p.id)!;
       const staff = s.agents.filter((a) => a.pavilion === p.id);
-      lamps.forEach((l, k) => {
+      lamps.forEach((idx, k) => {
         const a = staff.find((x) => x.desk === k);
         const atDesk = a && (a.activity === 'working' || a.activity === 'reviewing');
-        (l.material as THREE.MeshBasicMaterial).color.set(atDesk ? ACTIVITY_COLOR[a!.activity] : a?.workId ? '#f59e0b' : '#3a4350');
+        this.lampMesh.setColorAt(idx, this.color.set(atDesk ? ACTIVITY_COLOR[a!.activity] : a?.workId ? '#f59e0b' : '#3a4350'));
       });
     }
+    if (this.lampMesh.instanceColor) this.lampMesh.instanceColor.needsUpdate = true;
 
     // Drones: arc over the dome from producer to consumer.
     this.drones.count = Math.min(64, s.packages.length);
@@ -163,12 +171,16 @@ export class Actors {
     this.updateLive(s, time);
     this.updateEnclaves(s, time);
 
-    for (const c of this.traffic) {
+    this.traffic.forEach((c, i) => {
       c.angle += (c.speed / c.lane) * dt;
       const p = polar((c.angle * 180) / Math.PI, c.lane);
-      c.mesh.position.set(p.x, 0.6, p.z);
-      c.mesh.rotation.y = c.angle + (c.speed > 0 ? Math.PI : 0);
-    }
+      this.tmp.position.set(p.x, 0.6, p.z);
+      this.tmp.rotation.set(0, c.angle + (c.speed > 0 ? Math.PI : 0), 0);
+      this.tmp.scale.setScalar(1);
+      this.tmp.updateMatrix();
+      this.trafficMesh.setMatrixAt(i, this.tmp.matrix);
+    });
+    this.trafficMesh.instanceMatrix.needsUpdate = true;
     this.tramAngle += (9 / RINGS.tram.r) * dt;
     const tp = polar((this.tramAngle * 180) / Math.PI, RINGS.tram.r);
     this.tram.position.set(tp.x, 0, tp.z);
