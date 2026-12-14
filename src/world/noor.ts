@@ -32,7 +32,12 @@ export class Noor {
   private holdClip: Clip = 'Idle';
   readonly pos = new THREE.Vector3(ROUTE[0].x, 0, ROUTE[0].z);
 
-  constructor(url = 'models/b3-technician.glb') {
+  constructor(url = 'models/b3-technician.glb', fallback = 'models/b3-technician.gltf.json') {
+    this.load(url, fallback);
+    this.group.position.copy(this.pos);
+  }
+
+  private load(url: string, fallback: string | null): void {
     new GLTFLoader().load(
       url,
       (gltf) => {
@@ -51,10 +56,11 @@ export class Noor {
       },
       undefined,
       (e) => {
-        this.error = String((e as Error)?.message ?? e);
+        // Some hosts do not serve .glb: the same asset also ships as glTF JSON.
+        if (fallback) this.load(fallback, null);
+        else this.error = String((e as Error)?.message ?? e);
       },
     );
-    this.group.position.copy(this.pos);
   }
 
   get clip(): Clip | null {
