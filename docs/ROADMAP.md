@@ -6,7 +6,7 @@ Chaque étape : moins d'une journée, vérifiée sur l'artefact servi (`npm run 
 | --- | --- | --- |
 | **v2.0** (livré) | Civilization Engine, ville canonique, 5 modes de déplacement + parachute, Pont, Souk BD01, Mode Architecte, énergie, LIVE GitHub, journal R10 | 15 tests verts, 9 scénarios Playwright, 0 erreur console |
 | **v2.1** (livré) | Adaptateur Cubefarm LIVE (ADR-006), courses Liberty Ride + balise de mission, couronne à 8 avenues (ADR-007), Galerie des Portails (Dunes, Planétarium, Grille) | 23 tests ; contrat contre un vrai `cubefarm --demo` ; 13 scénarios Playwright, 0 erreur |
-| v2.1b | Adaptateur Agent Office (même forme qu'ADR-006) | test de contrat contre une instance Agent Office |
+| **v2.4a** (livré) | Adaptateur Agent Office en lecture seule, miroir côté serveur du jeu (ADR-009) | contrat contre un vrai Agent Office ; worker réel visible dans la Forge |
 | **v2.2** (livré) | Écritures Cubefarm par relais (ADR-008) : merge au Gong, message au CEO ; collisions de bâtiments ; avatar articulé ; tours à vent, fontaines ; écran d'ouverture | 28 tests ; merge réel d'une PR démo cliqué dans le jeu ; 15 scénarios, 0 erreur |
 | **v2.3** (livré) | Dépôt dédié ; CI GitHub (tests, build, contrat Cubefarm) ; Pont : demandes d'embauche Cubefarm (valider/refuser) et embauche par pavillon | 30 tests ; embauche validée et agent embauché côté démo (33 → 35 agents) |
 | v2.3 | Blender Factory : lots 01–12 de l'Art Bible → GLB (LOD, collisions) remplaçant les primitives | taille des GLB, i/s mesurés sur GPU intégré |

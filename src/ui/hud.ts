@@ -133,7 +133,9 @@ export class Hud {
     document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === s.speed));
     const byOrigin = new Map<string, number>();
     for (const w of s.work) if (w.source === 'live') byOrigin.set(w.origin ?? 'github', (byOrigin.get(w.origin ?? 'github') ?? 0) + 1);
-    this.el('source').innerHTML = `<span class="badge sim">SIMULÉ</span>${[...byOrigin].map(([o, n]) => `<span class="badge live">LIVE · ${n} ${o === 'cubefarm' ? 'Cubefarm' : 'GitHub'}</span>`).join('')}`;
+    // An office with workers but an empty board is still live: count its people then.
+    for (const a of s.liveAgents ?? []) if (!byOrigin.has(a.origin)) byOrigin.set(a.origin, 0);
+    this.el('source').innerHTML = `<span class="badge sim">SIMULÉ</span>${[...byOrigin].map(([o, n]) => `<span class="badge live">LIVE · ${n || `${(s.liveAgents ?? []).filter((a) => a.origin === o).length} agents`} ${o === 'cubefarm' ? 'Cubefarm' : o === 'agentoffice' ? 'Agent Office' : 'GitHub'}</span>`).join('')}`;
 
     // Energy widget.
     const e = s.energy;

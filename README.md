@@ -61,6 +61,18 @@ lecture seule. L'étage 1 devient la Forge ; ses agents
 apparaissent sur un halo émeraude, leurs issues et PR sur le Kanban, badge LIVE. Sans `--demo`, c'est votre vrai
 bureau. Vérification du contrat : `CUBEFARM_WS=ws://127.0.0.1:4471/ws npm run contract:cubefarm`.
 
+## Brancher Agent Office (lecture seule)
+
+Lancer Agent Office (AgentSystemLabs/agent-office) sur le port 4600, puis le jeu avec son mot de passe :
+
+```bash
+AGENT_OFFICE_PASSWORD=… npm run dev
+```
+
+Ouvrir `?agentoffice=1`. Le serveur du jeu se connecte à Agent Office (le mot de passe ne quitte pas le serveur) et
+ses workers apparaissent dans le pavillon de l'étage correspondant (ADR-009). Contrat :
+`AGENT_OFFICE_PASSWORD=… npm run contract:agent-office`.
+
 ## Commandes
 
 | Touche | Action |

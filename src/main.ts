@@ -221,6 +221,29 @@ function startCubefarm(raw: string): void {
     },
   );
 }
+// Agent Office (read-only, ADR-009): poll the mirror kept by the game's own server.
+let aoTimer: number | undefined;
+function startAgentOffice(): void {
+  clearTimeout(aoTimer);
+  let wasLive = false;
+  const poll = async () => {
+    try {
+      const r = await fetch('agentoffice/snapshot');
+      const s = (await r.json()) as { live: boolean; error?: string | null; items?: Parameters<typeof ingestLive>[1]; roster?: Parameters<typeof ingestLive>[3] };
+      if (s.live && s.items) {
+        ingestLive(state, s.items, 'agentoffice', s.roster);
+        if (!wasLive) hud.toast(`Agent Office LIVE : ${s.roster?.length ?? 0} worker(s), ${s.items.length} élément(s).`);
+        wasLive = true;
+      } else if (s.error && !wasLive) hud.toast(`Agent Office : ${s.error}`);
+    } catch {
+      /* relay absent (static page): stay quiet, retry */
+    }
+    aoTimer = window.setTimeout(poll, 1500);
+  };
+  void poll();
+}
+if (params.has('agentoffice')) startAgentOffice();
+
 const cfParam = params.get('cubefarm');
 if (cfParam) startCubefarm(cfParam);
 
