@@ -40,7 +40,7 @@ const PLACES: { label: string; at: Vec2 }[] = [
   { label: 'Porte Royale Sud', at: { x: 9, z: 170 } },
   { label: 'Villas du nord-est', at: polar(40, RINGS.villas.r - 12) },
   { label: 'Villas de l’ouest', at: polar(190, RINGS.villas.r - 12) },
-  { label: 'Vergers du sud-ouest', at: polar(235, 205) },
+  { label: 'Place des Qanats (Harat al-Qanat)', at: polar(229.5, 197) },
   { label: 'Boulevard — arrêt Finance', at: polar(90, RINGS.boulevard.outer + 6) },
   { label: 'Boulevard — arrêt Forge', at: polar(180, RINGS.boulevard.outer + 6) },
 ];

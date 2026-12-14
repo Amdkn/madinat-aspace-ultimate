@@ -18,7 +18,7 @@ Madinat v2 ajoute ce qu'ils n'ont pas : une **civilisation** autour d'eux.
 | Gouvernance | Le CEO débloque | L'humain embauche | **Budget d'attention du fondateur** : GO groupé, alerte de surcharge |
 | Monde | Bureau 3D | Carte de bureau | **Ville ouverte** : à pied, supercar, glisseur, eVTOL, tram, parachute solaire ; courses Liberty Ride ; portails vers 3 mondes |
 | Moteur d'agents | lui-même | lui-même | **Les deux** : simulation + Cubefarm LIVE branché ; merge réel au Gong d'Or, message au CEO |
-| Construction | — | Cartes JSON | **Mode Architecte** : on commande une enclave au Souk, on la pose, elle se construit |
+| Construction | — | Cartes JSON | **Mode Architecte** : on commande une enclave au Souk, on la pose, elle se construit ; **Harat al-Qanat**, quartier dense assemblé à partir d'un kit |
 | Énergie | — | — | **Le soleil limite le calcul** : toitures, batterie, nuit sobre |
 | Vérité | Mode démo | — | **Badge SIMULÉ / LIVE** sur toute donnée ; lecture GitHub réelle, jamais inventée |
 

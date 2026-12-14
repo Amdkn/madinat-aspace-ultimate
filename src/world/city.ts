@@ -324,6 +324,7 @@ export function buildCity(): CityHandles {
     const p = polar(a, r);
     if (Math.abs(p.x) < 8 && p.z > 0) continue;
     if (Math.hypot(p.x - 102, p.z - 177) < 20) continue; // Liberty Ride HQ plot
+    if (a > 203 && a < 247 && r < 222) continue; // Harat al-Qanat district
     addTree(p.x, p.z, 0.7 + ((k * 31) % 5) / 10);
   }
   root.add(instanced(new THREE.CylinderGeometry(0.18, 0.28, 3, 6), MATERIALS.oak, trunks));

@@ -13,11 +13,13 @@ const views = {
   'porte sud (spawn)': [0, 0, 184, 0, 0.22],
   'pavillon Forge': [-98, 0, 2, Math.PI / 2, 0.22],
   'vue aérienne eVTOL': [0, 90, 230, 0, 0.9],
+  'Harat al-Qanat (rue)': [-134, 0, 129, -0.6, 0.15],
 };
 const out = {};
 for (const [name, [x, y, z, yaw, pitch]] of Object.entries(views)) {
   await page.evaluate(([x, y, z]) => window.__madinat.player.pos.set(x, y, z), [x, y, z]);
   await page.waitForTimeout(2200);
+  if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/perf-${name.replace(/[^a-z]+/gi, '-')}.png` });
   out[name] = await page.evaluate(() => ({ calls: window.__perf.calls, ktri: Math.round(window.__perf.tris / 1000), fpsCPU: window.__perf.fps }));
 }
 console.log(JSON.stringify(out, null, 1));

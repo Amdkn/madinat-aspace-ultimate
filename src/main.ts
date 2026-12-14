@@ -15,6 +15,7 @@ import { Sky } from './world/sky';
 import { Hud } from './ui/hud';
 import { MissionLayer } from './world/missions';
 import { batchStatic } from './world/batch';
+import { District } from './world/district';
 import { PORTALS, buildPortalFrames, buildPortalWorlds, portalPosition, type PortalId } from './world/portals';
 import { LIBERTY_HQ, acceptRide, currentRide, rideTarget, updateRide } from './domain/rides';
 
@@ -55,6 +56,8 @@ scene.add(missions.group);
 const portalFrames = buildPortalFrames();
 scene.add(portalFrames);
 const worlds = buildPortalWorlds();
+const district = new District(city.nightMaterials);
+scene.add(district.group);
 // ADR-010: merge static geometry per material (hundreds of primitives → a few dozen draws).
 const batched = [batchStatic(city.root), batchStatic(missions.group), batchStatic(portalFrames)];
 (window as unknown as { __batch: unknown }).__batch = batched;
@@ -444,6 +447,12 @@ function loop(): void {
   look.lerp(target, 1 - Math.exp(-dt * 14));
   camera.position.copy(camPos);
   camera.lookAt(look);
+  // ?cam=x,y,z,tx,ty,tz pins the camera (screenshots, reviews).
+  const pin = params.get('cam')?.split(',').map(Number);
+  if (pin && pin.length === 6 && pin.every(Number.isFinite)) {
+    camera.position.set(pin[0], pin[1], pin[2]);
+    camera.lookAt(pin[3], pin[4], pin[5]);
+  }
   if (intro) {
     const a = time * 0.05 + 1.2;
     camera.position.set(Math.cos(a) * 260, 95, Math.sin(a) * 260);
@@ -451,6 +460,7 @@ function loop(): void {
   }
 
   const night = sky.update(hourOf(state), player.pos, city.nightMaterials);
+  district.update(dt, time, night);
   renderer.toneMappingExposure = 1.05 + night * 0.25;
   const holo = city.dome.getObjectByName('holo');
   if (holo) holo.rotation.y = time * 0.3;
