@@ -24,15 +24,19 @@ export interface CfAgent {
   lastError?: string | null;
 }
 export interface CfQa { repoId: string; prNumber: number; status: 'queued' | 'testing' | 'passed' | 'failed' | 'fixing' | 'needs-human' }
-export interface CfSnapshot { demo: boolean; repos: CfRepo[]; agents: CfAgent[]; qa: CfQa[]; requests: unknown[] }
+export interface CfRequest { id: string; kind?: 'hire' | 'let-go'; repoId?: string; name?: string; reason?: string; status?: string }
+export interface CfSnapshot { demo: boolean; repos: CfRepo[]; agents: CfAgent[]; qa: CfQa[]; requests: CfRequest[] }
+
+/** A hire / let-go request waiting in the lobby, as the Command Deck shows it. */
+export interface LiveRequest { id: string; kind: 'hire' | 'let-go'; name: string; reason: string; pavilion: PavilionId | null }
 export type CfEvent = { type: string; [k: string]: unknown };
 
 /** Cubefarm floor (1-based) → pavilion. Floor 1 is the software Forge; the rest follow the value chain. */
 export const FLOOR_TO_PAVILION: PavilionId[] = ['rd', 'operations', 'support', 'legal', 'sales', 'marketing', 'hr', 'finance'];
 
-export interface CfState { demo: boolean; repos: Map<string, CfRepo>; agents: Map<string, CfAgent>; qa: Map<string, CfQa> }
+export interface CfState { demo: boolean; repos: Map<string, CfRepo>; agents: Map<string, CfAgent>; qa: Map<string, CfQa>; requests: Map<string, CfRequest> }
 
-export const emptyCfState = (): CfState => ({ demo: false, repos: new Map(), agents: new Map(), qa: new Map() });
+export const emptyCfState = (): CfState => ({ demo: false, repos: new Map(), agents: new Map(), qa: new Map(), requests: new Map() });
 
 /** Fold one websocket event into the state. Returns false for events the city ignores. */
 export function applyCfEvent(st: CfState, ev: CfEvent): boolean {
@@ -49,6 +53,7 @@ export function applyCfEvent(st: CfState, ev: CfEvent): boolean {
       st.repos = new Map(d.repos.map((r) => [r.id, r]));
       st.agents = new Map(d.agents.map((a) => [a.id, a]));
       st.qa = new Map((d.qa ?? []).map((q) => [`${q.repoId}#${q.prNumber}`, q]));
+      st.requests = new Map((d.requests ?? []).map((r) => [r.id, r]));
       return true;
     }
     case 'repo': {
@@ -78,6 +83,11 @@ export function applyCfEvent(st: CfState, ev: CfEvent): boolean {
       st.qa.set(`${q.repoId}#${q.prNumber}`, q);
       return true;
     }
+    case 'request': {
+      const r = ev.request as CfRequest;
+      st.requests.set(r.id, r);
+      return true;
+    }
     case 'qaRemoved':
       st.qa.delete(`${ev.repoId as string}#${ev.prNumber as number}`);
       return true;
@@ -102,7 +112,7 @@ const QA_STATUS: Record<CfQa['status'], WorkStatus> = {
 };
 
 /** Pure translation to the city's language. Repos above floor 8 are left out (Madinat has 8 pavilions). */
-export function toCity(st: CfState): { items: LiveItem[]; roster: LiveAgent[] } {
+export function toCity(st: CfState): { items: LiveItem[]; roster: LiveAgent[]; requests: LiveRequest[]; floors: Partial<Record<PavilionId, string>> } {
   const items: LiveItem[] = [];
   const working = new Map<string, CfAgent>();
   for (const a of st.agents.values()) if (a.role === 'agent' && a.issueNumber != null && a.status === 'working') working.set(`${a.repoId}#${a.issueNumber}`, a);
@@ -142,7 +152,15 @@ export function toCity(st: CfState): { items: LiveItem[]; roster: LiveAgent[] } 
     waiting: a.status === 'error' || Boolean(a.needsSignIn),
     origin: 'cubefarm',
   }));
-  return { items, roster };
+  const requests: LiveRequest[] = [...st.requests.values()]
+    .filter((r) => !r.status || r.status === 'pending')
+    .map((r) => ({ id: r.id, kind: r.kind ?? 'hire', name: r.name ?? 'Agent', reason: r.reason ?? '', pavilion: r.repoId ? pavilionOf(st, r.repoId) : null }));
+  const floors: Partial<Record<PavilionId, string>> = {};
+  for (const r of st.repos.values()) {
+    const p = pavilionOf(st, r.id);
+    if (p) floors[p] = r.id;
+  }
+  return { items, roster, requests, floors };
 }
 
 /** Only ws:// or wss:// URLs are accepted from the address bar. */

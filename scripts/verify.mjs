@@ -180,6 +180,25 @@ if (cf) {
     await page.click(btn);
     await page.waitForTimeout(3000);
   }
+  // Command Deck: approve one real hire request (if any), then hire on the Forge floor. Two clicks each.
+  await key('Escape');
+  await key('Tab');
+  await page.waitForTimeout(800);
+  const req = await page.$('[data-act="cf-req-ok"]');
+  if (req) {
+    const id = await req.getAttribute('data-id');
+    await page.click(`[data-act="cf-req-ok"][data-id="${id}"]`);
+    await page.waitForTimeout(200);
+    await page.click(`[data-act="cf-req-ok"][data-id="${id}"]`);
+    await page.waitForTimeout(1500);
+  }
+  await page.click('[data-act="cf-hire"][data-id="rd"]');
+  await page.waitForTimeout(200);
+  await shot('14-deck-recruitment');
+  await page.click('[data-act="cf-hire"][data-id="rd"]');
+  await page.waitForTimeout(2500);
+  await key('Escape');
+  results.push(['recrutement', await page.evaluate(() => window.__madinat.state.journal.filter((j) => j.source === 'live' && /Embauche|GO Cubefarm|NON Cubefarm|refusée/.test(j.text)).map((j) => j.text))]);
   results.push(['cubefarm', await page.evaluate((t) => ({
     live: window.__madinat.state.work.filter((w) => w.origin === 'cubefarm').length,
     agents: (window.__madinat.state.liveAgents ?? []).length,

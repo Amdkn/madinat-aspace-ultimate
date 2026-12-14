@@ -42,3 +42,14 @@ export function sendToQa(base: string, t: CfTarget, fetcher: typeof fetch = fetc
 export function messageCeo(base: string, text: string, fetcher: typeof fetch = fetch) {
   return post(base, '/api/ceo/message', { text: text.slice(0, 2000) }, fetcher);
 }
+
+/** Approve or reject a hire / let-go request waiting in Cubefarm's lobby. */
+export function decideRequest(base: string, id: string, approve: boolean, fetcher: typeof fetch = fetch) {
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) return Promise.resolve({ ok: false, detail: 'identifiant de demande invalide' });
+  return post(base, `/api/requests/${id}/${approve ? 'approve' : 'reject'}`, {}, fetcher);
+}
+
+/** Hire one more agent on a floor (repository). Cubefarm picks the default CLI and model. */
+export function hireAgent(base: string, repo: string, name: string, fetcher: typeof fetch = fetch) {
+  return post(base, `/api/repos/${encodeURIComponent(repo)}/agents`, { name: name.slice(0, 40) }, fetcher);
+}

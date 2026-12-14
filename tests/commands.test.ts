@@ -45,3 +45,39 @@ describe('Cubefarm commands', () => {
     expect(items.find((i) => i.id === 'cf:a/b!3')!.status).toBe('ready');
   });
 });
+
+describe('Cubefarm lobby (hire requests)', () => {
+  it('lists pending requests with their pavilion, and the floor of each pavilion', () => {
+    const st = emptyCfState();
+    applyCfEvent(st, {
+      type: 'snapshot',
+      data: {
+        demo: true,
+        repos: [{ id: 'co/app', floor: 1, url: '', description: '', issues: [], pulls: [] }, { id: 'co/ops', floor: 2, url: '', description: '', issues: [], pulls: [] }],
+        agents: [],
+        qa: [],
+        requests: [
+          { id: 'r1', kind: 'hire', repoId: 'co/app', name: 'Holmes', reason: 'backlog', status: 'pending' },
+          { id: 'r2', kind: 'hire', repoId: 'co/ops', name: 'Poirot', reason: '', status: 'approved' },
+        ],
+      },
+    });
+    let c = toCity(st);
+    expect(c.requests).toEqual([{ id: 'r1', kind: 'hire', name: 'Holmes', reason: 'backlog', pavilion: 'rd' }]);
+    expect(c.floors).toEqual({ rd: 'co/app', operations: 'co/ops' });
+    applyCfEvent(st, { type: 'request', request: { id: 'r1', kind: 'hire', repoId: 'co/app', name: 'Holmes', status: 'approved' } });
+    c = toCity(st);
+    expect(c.requests).toHaveLength(0);
+  });
+  it('rejects malformed request ids before any network call', async () => {
+    const { decideRequest, hireAgent } = await import('../src/adapters/cubefarmCommands');
+    const calls: string[] = [];
+    const f = (async (u: string) => (calls.push(u), new Response('{"ok":true}'))) as unknown as typeof fetch;
+    expect((await decideRequest('/cubefarm', '../../admin', true, f)).ok).toBe(false);
+    expect(calls).toHaveLength(0);
+    expect((await decideRequest('/cubefarm', '5915ebe4-7603-4062-811d-2b828804d2a4', false, f)).ok).toBe(true);
+    expect(calls[0]).toBe('/cubefarm/api/requests/5915ebe4-7603-4062-811d-2b828804d2a4/reject');
+    await hireAgent('/cubefarm', 'demo-co/app', 'Mariam', f);
+    expect(calls[1]).toBe('/cubefarm/api/repos/demo-co%2Fapp/agents');
+  });
+});

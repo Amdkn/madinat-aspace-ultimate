@@ -6,7 +6,7 @@ Bagdad de l'âge d'or × Apple Park × grammaire du monde ouvert × économie ag
 > On ne conquiert pas une ville par la violence : on développe une civilisation par la connaissance,
 > la coopération et la création de valeur.
 
-Ce dépôt est la version « au-delà de Cubefarm et d'Agent Office ». Il réutilise la géométrie canonique, l'ontologie
+Ce dépôt (`Amdkn/madinat-aspace-ultimate`) est la version « au-delà de Cubefarm et d'Agent Office ». Il a d'abord vécu dans `ultimate/` de la v1 (PR Amdkn/madinat-aspace-solarpunk#4, conservée). Il réutilise la géométrie canonique, l'ontologie
 des 8 pavillons et le catalogue BD01 de [`madinat-aspace-solarpunk`](https://github.com/Amdkn/madinat-aspace-solarpunk),
 et l'Art Bible « Madinat A'Space » (Drive). Cubefarm et Agent Office montrent des agents qui travaillent.
 Madinat v2 ajoute ce qu'ils n'ont pas : une **civilisation** autour d'eux.
@@ -55,8 +55,9 @@ SWARM_HOME=/tmp/cf npx cubefarm@0.3.20 --demo --floors 8 --agents 4 --port 4471 
 
 Puis ouvrir `?cubefarm=proxy` (ou le Téléphone, touche P, champ « proxy »). Le serveur du jeu relaie Cubefarm
 (`CUBEFARM_URL`, défaut `http://127.0.0.1:4471`) : lecture **et** écriture (ADR-008). Une PR validée par la QA, CI
-verte, affiche « Merger au Gong » sur le Kanban de son pavillon ; un second clic confirme le vrai merge. Une URL
-`ws://…/ws` directe reste en lecture seule. L'étage 1 devient la Forge ; ses agents
+verte, affiche « Merger au Gong » sur le Kanban de son pavillon ; un second clic confirme le vrai merge. Le Pont [Tab] liste aussi les demandes d'embauche de Cubefarm (Valider / Refuser) et permet
+d'embaucher un agent sur l'étage de chaque pavillon, toujours en deux clics. Une URL `ws://…/ws` directe reste en
+lecture seule. L'étage 1 devient la Forge ; ses agents
 apparaissent sur un halo émeraude, leurs issues et PR sur le Kanban, badge LIVE. Sans `--demo`, c'est votre vrai
 bureau. Vérification du contrat : `CUBEFARM_WS=ws://127.0.0.1:4471/ws npm run contract:cubefarm`.
 

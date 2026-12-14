@@ -84,3 +84,5 @@ kbd { border: 1px solid #c9a34e; border-radius: 3px; padding: 0 5px; font-size: 
 #intro small { color: #a8a294; }
 body.intro #topbar, body.intro #missions, body.intro #radar, body.intro #energy, body.intro #hint { opacity: 0; pointer-events: none; }
 #intro.gone { display: none; }
+.gongbtn.inline { display: inline-block; margin: 0 0 0 6px; }
+.hire { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 8px 0; }

@@ -7,7 +7,7 @@ import { PAVILIONS, type PavilionId } from './domain/ontology';
 import { commissionEnclave, createCity, decideOne, deserialize, grantBatchGo, hourOf, dropLive, ingestLive, serialize, tick, type CityState } from './domain/sim';
 import { fetchLive, parseRepo } from './adapters/github';
 import { connectCubefarm, parseWsUrl } from './adapters/cubefarm';
-import { mergePull, messageCeo, parseCfId } from './adapters/cubefarmCommands';
+import { decideRequest, hireAgent, mergePull, messageCeo, parseCfId } from './adapters/cubefarmCommands';
 import { buildCity } from './world/city';
 import { Actors } from './world/actors';
 import { Player, type Input } from './world/player';
@@ -104,6 +104,8 @@ const hud = new Hud({
   connectCubefarm: (raw) => startCubefarm(raw),
   cfMerge: (id) => void cfMerge(id),
   cfMessageCeo: (text) => void cfMessage(text),
+  cfDecideRequest: (id, ok) => void cfDecide(id, ok),
+  cfHire: (pav) => void cfHire(pav),
   disconnectCubefarm: () => {
     stopCubefarm?.();
     stopCubefarm = null;
@@ -167,6 +169,23 @@ async function cfMerge(id: string): Promise<void> {
     hud.toast(`Merge refusé par Cubefarm : ${r.detail}`);
   }
 }
+async function cfDecide(id: string, approve: boolean): Promise<void> {
+  if (!hud.cubefarm?.canWrite) return;
+  const req = hud.cubefarm.requests.find((r) => r.id === id);
+  const r = await decideRequest(CF_RELAY, id, approve);
+  const what = `${req?.kind === 'let-go' ? 'départ' : 'embauche'} de ${req?.name ?? id}`;
+  journalLive(r.ok ? `${approve ? 'GO' : 'NON'} Cubefarm — ${what} (${r.detail.split(' ')[0]}).` : `Décision refusée — ${what} : ${r.detail}`);
+  hud.toast(r.ok ? `${approve ? 'Validé' : 'Refusé'} : ${what}.` : `Cubefarm a refusé : ${r.detail}`);
+}
+async function cfHire(pav: PavilionId): Promise<void> {
+  const repo = hud.cubefarm?.floors[pav];
+  if (!repo || !hud.cubefarm?.canWrite) return;
+  const names = ['Ibn Sahl', 'Mariam', 'Al-Jazari', 'Fatima', 'Thabit', 'Banu Musa', 'Lubna', 'Hunayn'];
+  const name = names[Math.floor(state.minutes) % names.length];
+  const r = await hireAgent(CF_RELAY, repo, name);
+  journalLive(r.ok ? `Embauche Cubefarm — ${name} rejoint ${repo} (${r.detail.split(' ')[0]}).` : `Embauche refusée — ${repo} : ${r.detail}`);
+  hud.toast(r.ok ? `${name} est embauché(e) dans ${repo}.` : `Embauche refusée : ${r.detail}`);
+}
 async function cfMessage(text: string): Promise<void> {
   if (!text.trim() || !hud.cubefarm?.canWrite) return;
   const r = await messageCeo(CF_RELAY, text);
@@ -179,16 +198,20 @@ function startCubefarm(raw: string): void {
   const viaRelay = raw.trim() === 'proxy';
   const url = viaRelay ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${CF_RELAY}/ws` : parseWsUrl(raw);
   if (!url) {
-    hud.cubefarm = { url: raw, state: 'error', detail: 'URL attendue : proxy, ou ws://hôte:port/ws', demo: false, canWrite: false };
+    hud.cubefarm = { url: raw, state: 'error', detail: 'URL attendue : proxy, ou ws://hôte:port/ws', demo: false, canWrite: false, requests: [], floors: {} };
     return;
   }
   stopCubefarm?.();
-  hud.cubefarm = { url: viaRelay ? 'proxy' : url, state: 'connecting', detail: '', demo: false, canWrite: viaRelay };
+  hud.cubefarm = { url: viaRelay ? 'proxy' : url, state: 'connecting', detail: '', demo: false, canWrite: viaRelay, requests: [], floors: {} };
   stopCubefarm = connectCubefarm(
     url,
     (c, demo) => {
       ingestLive(state, c.items, 'cubefarm', c.roster);
-      if (hud.cubefarm) hud.cubefarm.demo = demo;
+      if (hud.cubefarm) {
+        hud.cubefarm.demo = demo;
+        hud.cubefarm.requests = c.requests;
+        hud.cubefarm.floors = c.floors;
+      }
     },
     (st, detail) => {
       if (!hud.cubefarm) return;

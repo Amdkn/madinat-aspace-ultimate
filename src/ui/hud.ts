@@ -5,6 +5,7 @@ import { RINGS, polar } from '../domain/layout';
 import { PAVILIONS, PAVILION_BY_ID, RECIPES, type PavilionId, type WorkKind } from '../domain/ontology';
 import { OFFERS, TIERS } from '../domain/bd01Catalogue';
 import { currentRide, rideTarget } from '../domain/rides';
+import type { LiveRequest } from '../adapters/cubefarm';
 import { burnoutRisk, dayOf, hourOf, type CityState, type WorkItem, type WorkStatus } from '../domain/sim';
 
 export const esc = (v: unknown) =>
@@ -21,6 +22,8 @@ export interface HudCallbacks {
   clearLive(): void;
   connectCubefarm(url: string): void;
   cfMerge(itemId: string): void;
+  cfDecideRequest(id: string, approve: boolean): void;
+  cfHire(pavilion: PavilionId): void;
   cfMessageCeo(text: string): void;
   disconnectCubefarm(): void;
   exportJournal(): void;
@@ -42,7 +45,7 @@ export class Hud {
   pavilion: PavilionId = 'rd';
   liveRepo: string | null = null;
   liveError: string | null = null;
-  cubefarm: { url: string; state: string; detail: string; demo: boolean; canWrite: boolean } | null = null;
+  cubefarm: { url: string; state: string; detail: string; demo: boolean; canWrite: boolean; requests: LiveRequest[]; floors: Partial<Record<PavilionId, string>> } | null = null;
   /** Item id waiting for its confirming second click. */
   armed: string | null = null;
   private radar: CanvasRenderingContext2D;
@@ -101,6 +104,14 @@ export class Hud {
     if (act === 'reset') this.cb.reset();
     if (act === 'clear-live') this.cb.clearLive();
     if (act === 'cf-off') this.cb.disconnectCubefarm();
+    if ((act === 'cf-req-ok' || act === 'cf-req-no' || act === 'cf-hire') && id) {
+      const key = `${act}:${id}`;
+      if (this.armed === key) {
+        this.armed = null;
+        if (act === 'cf-hire') this.cb.cfHire(id as PavilionId);
+        else this.cb.cfDecideRequest(id, act === 'cf-req-ok');
+      } else this.armed = key;
+    }
     if (act === 'cf-merge' && id) {
       if (this.armed === id) {
         this.armed = null;
@@ -238,7 +249,7 @@ export class Hud {
 
   private renderPanel(s: CityState): void {
     // Re-render only when something visible changed (cheap signature), so buttons stay clickable.
-    const sig = `${this.panel}|${this.pavilion}|${s.work.length}|${s.work.filter((w) => w.status === 'merged').length}|${s.approvals.length}|${s.journal.length}|${s.enclaves.map((e) => e.status).join()}|${Math.floor(s.attention.points)}|${this.liveRepo}|${this.liveError}|${this.armed}|${this.cubefarm?.canWrite}|${this.cubefarm?.state}|${(s.liveAgents ?? []).map((a) => a.status[0]).join('')}|${s.autoMerge}|${Math.floor(s.minutes / 10)}`;
+    const sig = `${this.panel}|${this.pavilion}|${s.work.length}|${s.work.filter((w) => w.status === 'merged').length}|${s.approvals.length}|${s.journal.length}|${s.enclaves.map((e) => e.status).join()}|${Math.floor(s.attention.points)}|${this.liveRepo}|${this.liveError}|${this.armed}|${this.cubefarm?.canWrite}|${this.cubefarm?.requests.map((r) => r.id).join()}|${this.cubefarm?.state}|${(s.liveAgents ?? []).map((a) => a.status[0]).join('')}|${s.autoMerge}|${Math.floor(s.minutes / 10)}`;
     const panel = this.el('panel');
     if (panel.dataset.sig === sig) return;
     // Never rebuild under the pointer (a button would vanish mid-click); a click clears the signature to force it.
@@ -299,6 +310,25 @@ export class Hud {
       <div class="approvals">${s.approvals.map((a) => `<div class="ap ${a.irreversible ? 'irr' : ''}"><span>${a.irreversible ? '⚠ irréversible · ' : ''}${esc(a.title)}</span><button data-act="go" data-id="${a.id}">GO</button><button data-act="no" data-id="${a.id}">Non</button></div>`).join('')}</div>`;
   }
 
+  private armedBtn(act: string, id: string, label: string, confirm: string): string {
+    const on = this.armed === `${act}:${id}`;
+    return `<button class="gongbtn inline ${on ? 'armed' : ''}" data-act="${act}" data-id="${esc(id)}">${on ? confirm : label}</button>`;
+  }
+
+  /** Cubefarm's lobby: real hire / let-go requests, and hiring on a connected floor. Two clicks each (ADR-008). */
+  private recruitHtml(): string {
+    const cf = this.cubefarm;
+    if (!cf || cf.state !== 'live') return '';
+    const write = cf.canWrite;
+    const reqs = cf.requests.length
+      ? cf.requests.slice(0, 5).map((r) => `<div class="ap"><span><span class="badge live">LIVE</span> ${r.kind === 'hire' ? 'Embauche' : 'Départ'} de <b>${esc(r.name)}</b>${r.pavilion ? ` · ${esc(PAVILION_BY_ID[r.pavilion].short)}` : ''}<br><small>${esc(r.reason)}</small></span>${write ? this.armedBtn('cf-req-ok', r.id, 'Valider', 'Confirmer') + this.armedBtn('cf-req-no', r.id, 'Refuser', 'Confirmer le refus') : ''}</div>`).join('') + (cf.requests.length > 5 ? `<div class="more">+ ${cf.requests.length - 5} autres demandes (les plus anciennes d'abord)</div>` : '')
+      : '<p class="ok">Aucune demande de recrutement en attente.</p>';
+    const hire = write
+      ? `<div class="hire">${PAVILIONS.filter((p) => cf.floors[p.id]).map((p) => `<span><i class="dot" style="background:${p.color}"></i>${esc(p.short)} ${this.armedBtn('cf-hire', p.id, 'Embaucher', 'Confirmer l\'embauche')}</span>`).join('')}</div>`
+      : '<p><small>Connectez Cubefarm par <code>proxy</code> (téléphone) pour décider et embaucher.</small></p>';
+    return `<h3>Recrutements Cubefarm <span class="badge live">LIVE</span></h3><div class="approvals">${reqs}</div>${hire}`;
+  }
+
   private deckHtml(s: CityState): string {
     const rows = PAVILIONS.map((p) => {
       const items = s.work.filter((w) => w.pavilion === p.id);
@@ -309,6 +339,7 @@ export class Hud {
     return `<h2>Pont de commandement — Bayt al-Hikma</h2>
       <p>Merge par défaut : <button data-act="automerge">${s.autoMerge ? 'ON' : 'OFF'}</button> · Le fondateur ne valide que l'irréversible.</p>
       ${this.approvalsHtml(s)}
+      ${this.recruitHtml()}
       <table class="deck"><tr><th>Pavillon</th><th>Actifs</th><th>Backlog</th><th>En cours</th><th>QA</th><th>Bloqué</th><th>Livrés</th></tr>${rows}</table>
       <p><small>Chaîne de valeur : Sales → Legal → Forge → Ops → Clients → Finance ; Growth et Talent alimentent en continu. Les drones dorés transportent chaque livrable.</small></p>`;
   }

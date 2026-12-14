@@ -50,6 +50,10 @@ Cinq moteurs de jeu, chacun traduit en fonction d'entreprise (Art Bible §12) :
 - **U-19** Avatar A0 articulé (prompt 16) avec cycle de marche et pose parachute ; tours à vent et fontaines qanat.
 - **U-20** Écran d'ouverture sur un survol de la cité.
 
+### P0 v2.3 — livrées et testées
+- **U-22** Pont : demandes d'embauche / départ Cubefarm (5 visibles + compteur), Valider / Refuser, embauche par pavillon ; deux clics, reçu LIVE.
+- **U-23** CI GitHub Actions : tests, build, et contrat contre un vrai `cubefarm --demo` à chaque push et PR.
+
 ### P1 — prochaines itérations (voir ROADMAP)
 - **U-21b** Adaptateur Agent Office derrière la même forme que Cubefarm.
 - **U-21** Écriture réelle protégée : merge depuis le Gong, embauche, avec confirmation et reçu.
