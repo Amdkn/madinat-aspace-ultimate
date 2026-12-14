@@ -29,6 +29,7 @@ export class MissionLayer {
     const bag = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.3), MATERIALS.obsidian);
     bag.position.set(0.55, 0.35, 0);
     this.passenger.add(coat, head, bag);
+    for (const o of [this.beam, this.ringMark, this.passenger]) o.userData.dynamic = true;
     this.group.add(this.beam, this.ringMark, this.passenger, this.buildHq());
   }
 

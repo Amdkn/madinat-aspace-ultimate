@@ -14,7 +14,9 @@ export interface CityHandles {
   gong: THREE.Object3D;
   dome: THREE.Object3D;
   desks: Map<string, THREE.Vector3[]>;
-  lamps: Map<string, THREE.Mesh[]>;
+  /** Desk status lamps: one InstancedMesh, indices per pavilion (colours set per instance). */
+  lamps: Map<string, number[]>;
+  lampMesh: THREE.InstancedMesh;
 }
 
 const mat = (color: string, opts: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
@@ -74,7 +76,7 @@ export function buildCity(): CityHandles {
   const root = new THREE.Group();
   const nightMaterials: THREE.MeshStandardMaterial[] = [];
   const desks = new Map<string, THREE.Vector3[]>();
-  const lamps = new Map<string, THREE.Mesh[]>();
+  const lampMeshesByPav = new Map<string, THREE.Mesh[]>();
 
   // Ground: olive orchards outside, gardens inside.
   const ground = new THREE.Mesh(new THREE.CircleGeometry(520, 96).rotateX(-Math.PI / 2), mat('#a9a472'));
@@ -111,6 +113,7 @@ export function buildCity(): CityHandles {
   const holo = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.08, 8, 64).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fe3d6', transparent: true, opacity: 0.7 }));
   holo.position.set(0, 10, 0);
   holo.name = 'holo';
+  holo.userData.dynamic = true;
   dome.add(holo);
   // Golden Gong.
   const gong = new THREE.Group();
@@ -120,6 +123,7 @@ export function buildCity(): CityHandles {
   frame.position.y = 2.6;
   gong.add(disc, frame);
   gong.position.set(LANDMARKS.gong.x, 1, LANDMARKS.gong.z);
+  gong.userData.dynamic = true;
   dome.add(gong);
   // CEO station.
   const ceoDesk = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 1), MATERIALS.oak);
@@ -180,7 +184,7 @@ export function buildCity(): CityHandles {
       root.add(desk);
     }
     desks.set(p.id, positions);
-    lamps.set(p.id, lampMeshes);
+    lampMeshesByPav.set(p.id, lampMeshes);
     // Kanban wall.
     const kp = polar(p.angleDeg + 15, 98);
     const kanban = new THREE.Mesh(new THREE.BoxGeometry(5, 2.6, 0.2), mat('#f4efe3'));
@@ -368,5 +372,25 @@ export function buildCity(): CityHandles {
   root.add(instanced(new THREE.CylinderGeometry(2.3, 2.3, 0.08, 8), fountainGlow, pools, false));
   root.add(instanced(new THREE.ConeGeometry(0.35, 1.5, 8), fountainGlow, jets, false));
 
-  return { root, nightMaterials, water, gong, dome, desks, lamps };
+  // 48 lamp spheres → one instanced draw: read their world positions, then drop the individual meshes.
+  root.updateMatrixWorld(true);
+  const all = [...lampMeshesByPav.values()].flat();
+  const lampMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }), all.length);
+  const lamps = new Map<string, number[]>();
+  let n = 0;
+  const wp = new THREE.Vector3();
+  for (const [pav, list] of lampMeshesByPav) {
+    const idx: number[] = [];
+    for (const l of list) {
+      l.getWorldPosition(wp);
+      lampMesh.setMatrixAt(n, new THREE.Matrix4().makeTranslation(wp.x, wp.y, wp.z));
+      lampMesh.setColorAt(n, new THREE.Color('#3a4350'));
+      idx.push(n++);
+      l.removeFromParent();
+    }
+    lamps.set(pav, idx);
+  }
+  lampMesh.userData.dynamic = true;
+  root.add(lampMesh);
+  return { root, nightMaterials, water, gong, dome, desks, lamps, lampMesh };
 }

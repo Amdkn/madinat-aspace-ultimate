@@ -14,6 +14,7 @@ import { Player, type Input } from './world/player';
 import { Sky } from './world/sky';
 import { Hud } from './ui/hud';
 import { MissionLayer } from './world/missions';
+import { batchStatic } from './world/batch';
 import { PORTALS, buildPortalFrames, buildPortalWorlds, portalPosition, type PortalId } from './world/portals';
 import { LIBERTY_HQ, acceptRide, currentRide, rideTarget, updateRide } from './domain/rides';
 
@@ -45,7 +46,7 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 const sky = new Sky(scene);
 const city = buildCity();
 scene.add(city.root);
-const actors = new Actors(city.desks, city.lamps, state.agents.length);
+const actors = new Actors(city.desks, city.lamps, city.lampMesh, state.agents.length);
 scene.add(actors.group);
 const player = new Player();
 scene.add(player.group);
@@ -54,6 +55,9 @@ scene.add(missions.group);
 const portalFrames = buildPortalFrames();
 scene.add(portalFrames);
 const worlds = buildPortalWorlds();
+// ADR-010: merge static geometry per material (hundreds of primitives → a few dozen draws).
+const batched = [batchStatic(city.root), batchStatic(missions.group), batchStatic(portalFrames)];
+(window as unknown as { __batch: unknown }).__batch = batched;
 let inPortal: PortalId | null = null;
 
 function enterPortal(id: PortalId): void {
@@ -383,12 +387,28 @@ function interact(): void {
 
 // ---------- loop ----------
 let gongStrike = 0;
+// Dynamic resolution: trade pixels for frame rate on small GPUs (never below ×0.75, never above the screen's).
+const MAX_RATIO = Math.min(window.devicePixelRatio, 1.75);
+function adaptResolution(ms: number): void {
+  if (params.has('fixedres')) return;
+  const r = renderer.getPixelRatio();
+  if (ms > 22 && r > 0.75) renderer.setPixelRatio(Math.max(0.75, r - 0.25));
+  else if (ms < 13 && r < MAX_RATIO) renderer.setPixelRatio(Math.min(MAX_RATIO, r + 0.25));
+}
 const clock = new THREE.Clock();
 let frame = 0;
 let saveTimer = 0;
 const camPos = new THREE.Vector3(0, 30, 260);
 const look = new THREE.Vector3();
-(window as unknown as { __madinat: unknown }).__madinat = { get state() { return state; }, player };
+(window as unknown as { __madinat: unknown }).__madinat = { get state() { return state; }, player, renderer, camera };
+
+// ?perf: frame time, fps, draw calls and triangles on screen, so the target (50 fps on a laptop GPU) can be
+// checked on the real machine; numbers are also kept for scripts/verify.mjs.
+const perf = { on: params.has('perf'), fps: 0, ms: 0, calls: 0, tris: 0, ratio: 0, frames: 0, acc: 0 };
+(window as unknown as { __perf: typeof perf }).__perf = perf;
+const perfEl = document.createElement('div');
+perfEl.id = 'perf';
+if (perf.on) document.body.appendChild(perfEl);
 
 function loop(): void {
   const raw = clock.getDelta();
@@ -471,11 +491,23 @@ function loop(): void {
     hud.hint(w.status());
     if (Math.hypot(player.pos.x, player.pos.z - 9) < 2.2) leavePortal();
   }
-  portalFrames.children.forEach((f, i) => {
-    const veil = f.getObjectByName('veil') as THREE.Mesh;
+  (portalFrames.userData.veils as THREE.Mesh[]).forEach((veil, i) => {
     (veil.material as THREE.MeshBasicMaterial).opacity = 0.45 + 0.15 * Math.sin(time * 2 + i);
   });
   renderer.render(inPortal ? worlds[inPortal].scene : scene, camera);
+  perf.calls = renderer.info.render.calls;
+  perf.tris = renderer.info.render.triangles;
+  perf.frames++;
+  perf.acc += raw;
+  if (perf.acc >= 1) {
+    perf.fps = Math.round(perf.frames / perf.acc);
+    perf.ms = Math.round((perf.acc / perf.frames) * 1000 * 10) / 10;
+    perf.ratio = renderer.getPixelRatio();
+    adaptResolution(perf.ms);
+    perf.frames = 0;
+    perf.acc = 0;
+    if (perf.on) perfEl.textContent = `${perf.fps} i/s · ${perf.ms} ms · ${perf.calls} appels · ${(perf.tris / 1000).toFixed(0)} k tri · résolution ×${perf.ratio.toFixed(2)}`;
+  }
   requestAnimationFrame(loop);
 }
 // Title card over a slow orbit of the city; skipped by ?nohelp (tests) and once entered.

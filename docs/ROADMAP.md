@@ -9,6 +9,7 @@ Chaque étape : moins d'une journée, vérifiée sur l'artefact servi (`npm run 
 | **v2.4a** (livré) | Adaptateur Agent Office en lecture seule, miroir côté serveur du jeu (ADR-009) | contrat contre un vrai Agent Office ; worker réel visible dans la Forge |
 | **v2.2** (livré) | Écritures Cubefarm par relais (ADR-008) : merge au Gong, message au CEO ; collisions de bâtiments ; avatar articulé ; tours à vent, fontaines ; écran d'ouverture | 28 tests ; merge réel d'une PR démo cliqué dans le jeu ; 15 scénarios, 0 erreur |
 | **v2.3** (livré) | Dépôt dédié ; CI GitHub (tests, build, contrat Cubefarm) ; Pont : demandes d'embauche Cubefarm (valider/refuser) et embauche par pavillon | 30 tests ; embauche validée et agent embauché côté démo (33 → 35 agents) |
+| **v2.4b** (livré) | Passe performance (ADR-010) : fusion statique, instanciation, résolution adaptative, `?perf` | 315 → 95 appels de dessin à la Porte Sud |
 | v2.3 | Blender Factory : lots 01–12 de l'Art Bible → GLB (LOD, collisions) remplaçant les primitives | taille des GLB, i/s mesurés sur GPU intégré |
 | v2.4 | Intérieurs à étages (dollhouse, isolation d'étage), portails R&D jouables (Dunes solaires, Planétarium, Grille) | captures + navigation clavier |
 | v2.5 | Visiteurs multi-joueurs (clients de la Marketplace) via Agent Office, hébergé sur Coolify | instance de test joignable |

@@ -73,6 +73,11 @@ Ouvrir `?agentoffice=1`. Le serveur du jeu se connecte à Agent Office (le mot d
 ses workers apparaissent dans le pavillon de l'étage correspondant (ADR-009). Contrat :
 `AGENT_OFFICE_PASSWORD=… npm run contract:agent-office`.
 
+## Mesurer la fluidité sur votre machine
+
+Ouvrir le jeu avec `?perf` : images/s, temps de trame, appels de dessin et triangles s'affichent en bas à gauche.
+Budget (ADR-010) : < 100 appels, ~80 k triangles ; la résolution s'adapte seule pour tenir 50 i/s.
+
 ## Commandes
 
 | Touche | Action |
