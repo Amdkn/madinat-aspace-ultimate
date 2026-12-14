@@ -22,6 +22,13 @@ Madinat v2 ajoute ce qu'ils n'ont pas : une **civilisation** autour d'eux.
 | Énergie | — | — | **Le soleil limite le calcul** : toitures, batterie, nuit sobre |
 | Vérité | Mode démo | — | **Badge SIMULÉ / LIVE** sur toute donnée ; lecture GitHub réelle, jamais inventée |
 
+## Jouer en ligne
+
+**https://madinat-aspace-ultimate.vercel.app** — déployé par Vercel à chaque push sur `main` (les branches
+`claude/**` ne déploient pas). Version statique : simulation complète, quartier, Noor, lecture GitHub (`?live=owner/repo`),
+`?perf` pour mesurer la fluidité. Les relais Cubefarm et Agent Office (écriture au Gong, recrutement) demandent le jeu
+lancé en local (`npm run dev`) à côté de ces serveurs.
+
 ## Lancer
 
 ```bash
